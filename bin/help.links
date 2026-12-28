@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+
+printf '%s:\t%s\n' \
+  "Git Repository" https://github.com/stackrox/kube-linter \
+  Documentation https://docs.kubelinter.io

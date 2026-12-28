@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+
+printf '%s\n' \
+  "KubeLinter checks Kubernetes YAML files and Helm charts for security problems" \
+  "and for practices that aren't fit for production. This plugin installs the" \
+  "executables that the KubeLinter project releases on GitHub."

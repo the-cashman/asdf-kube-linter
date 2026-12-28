@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+if [ -n "${FAKE_CP_FAILS:-}" ]; then
+  echo "half a file" > "$2"
+  echo "cp: No space left on device" >&2
+  exit 1
+fi
+exec /bin/cp "$@"

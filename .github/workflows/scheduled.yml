@@ -1,0 +1,18 @@
+name: Daily build
+
+# To notice soon if a new kube-linter release breaks something.
+#
+# This isn't in build.yml because GitHub disables a workflow with a schedule after
+# 60 days without commits, and then it doesn't run for pull requests either.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    uses: ./.github/workflows/build.yml
