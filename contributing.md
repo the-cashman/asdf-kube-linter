@@ -11,12 +11,13 @@ for tool in actionlint bats shellcheck shfmt; do asdf plugin add "$tool"; done
 asdf install
 ```
 
-| Command                                 | What it does                                                               |
-| --------------------------------------- | -------------------------------------------------------------------------- |
-| `scripts/lint.bash`                     | Checks the scripts and workflows. `scripts/format.bash` fixes formatting.  |
-| `bats test`                             | Unit tests, without network access.                                        |
-| `test/integration.bash 0.6.7 latest`    | Installs these versions with your asdf and runs them. Tests the last commit, in a temporary directory. |
-| `scripts/check-upstream.bash`           | Checks that the files of all versions exist upstream.                      |
+- `scripts/lint.bash` checks the scripts and workflows, and `scripts/format.bash`
+  fixes the formatting.
+- `bats test` runs the unit tests. They don't need network access.
+- `test/integration.bash 0.6.7 latest` installs these versions with your asdf, runs
+  them and uninstalls them, all in a temporary directory. It tests the last commit,
+  not uncommitted changes.
+- `scripts/check-upstream.bash` checks that the files of all versions exist upstream.
 
 GitHub Actions runs all of them for every pull request, on Linux and macOS, and the
 tests once a day.

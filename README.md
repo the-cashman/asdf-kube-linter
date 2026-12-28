@@ -34,9 +34,9 @@ more about installing and choosing versions.
 All downloads come from KubeLinter's GitHub releases over HTTPS. Upstream publishes
 no checksum files, but from 0.8.1 on, every executable has a
 [sigstore](https://www.sigstore.dev) bundle that contains its SHA-256. The plugin
-compares the two and installs nothing if they differ. It doesn't check the
-signature. For older versions there is nothing to compare with, and the plugin says
-so.
+compares the two and installs nothing if they differ. If a version has no bundle,
+there is nothing to compare with, and the plugin says so. It doesn't check the
+signature in the bundle.
 
 Before anything is installed, the plugin also runs `kube-linter version` to make sure
 that the executable works on your machine.
