@@ -310,7 +310,7 @@ install_version() {
   [[ "$output" =~ [0-9]+\.[0-9]+\.[0-9]+ ]] || fail "the download is not $TOOL_NAME: $output"
 
   if ! mkdir -p "$bin_dir" || ! cp "$source" "$bin_dir/$TOOL_NAME"; then
-    rm -f "$bin_dir/$TOOL_NAME"
+    rm -f "$bin_dir/$TOOL_NAME" || true
     fail "could not copy $TOOL_NAME to $bin_dir"
   fi
   trap - EXIT
