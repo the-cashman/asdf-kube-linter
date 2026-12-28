@@ -19,8 +19,8 @@ asdf install
   not uncommitted changes.
 - `scripts/check-upstream.bash` checks that the files of all versions exist upstream.
 
-GitHub Actions runs all of them for every pull request, on Linux and macOS, and the
-tests once a day.
+GitHub Actions runs all of them for every pull request, on Linux and macOS. The last two
+also run once a day.
 
 ## Things to know
 
@@ -31,8 +31,14 @@ tests once a day.
 - If upstream renames its files or tags, the daily test fails. Add the change to the
   list at the top of `lib/utils.bash` and to `get_download_url`, and test the
   versions on both sides of it in `tests/unit.bats` and `.github/workflows/build.yml`.
-- If upstream tags a version without releasing it, and releases a newer one, add the
-  tag to `has_downloads`.
+- If upstream tags a version without releasing files for it, and releases a newer one,
+  add the tag to `has_downloads`.
+- The list of versions ends at the release that GitHub shows as the latest, which leaves
+  out pre-releases. If upstream marks a fix for an older version as the latest, such as
+  0.8.4 after 0.9.0, then 0.9.0 is missing from `asdf list all` and `latest` until
+  upstream corrects that. `asdf install kube-linter 0.9.0` still works.
+- GitHub disables the daily run after 60 days without activity in the repository. To turn
+  it on again, open "Daily build" on the Actions page and choose "Enable workflow".
 
 ## Releases
 

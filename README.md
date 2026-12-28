@@ -29,14 +29,17 @@ more about installing and choosing versions.
 | Linux | 0.0.2 and newer | 0.6.8 and newer                                       |
 | macOS | 0.0.2 and newer | 0.6.8 and newer, older versions if Rosetta 2 is there |
 
+On Linux arm64, `asdf list all kube-linter` only shows the versions that have a build for
+it.
+
 ## Verification
 
 All downloads come from KubeLinter's GitHub releases over HTTPS. Upstream publishes
 no checksum files, but from 0.8.1 on, every executable has a
 [sigstore](https://www.sigstore.dev) bundle that contains its SHA-256. The plugin
-compares the two and installs nothing if they differ. If a version has no bundle,
-there is nothing to compare with, and the plugin says so. It doesn't check the
-signature in the bundle.
+compares the two, and installs nothing if they differ or if the bundle is missing. It
+doesn't check the signature in the bundle. Older versions have nothing to compare with,
+and the plugin says so.
 
 Before anything is installed, the plugin also runs `kube-linter version` to make sure
 that the executable works on your machine.
@@ -44,8 +47,9 @@ that the executable works on your machine.
 ## Troubleshooting
 
 - **A version is missing from `asdf list all kube-linter`.** Upstream has tags that
-  never got a release, such as 0.7.7 to 0.7.21, 0.8.0 and 0.8.2. The plugin leaves
-  them out, and new tags as well until their files are there. If the version is on the
+  never got a release with files, such as 0.7.7 to 0.7.21, 0.8.0 and 0.8.2. The plugin
+  leaves them out, and also pre-releases and new versions whose files aren't there yet.
+  If the version has files on the
   [releases page](https://github.com/stackrox/kube-linter/releases), update the plugin
   with `asdf plugin update kube-linter`.
 - **"has no Apple Silicon build".** Install 0.6.8 or newer, or install Rosetta 2 with
@@ -60,7 +64,8 @@ If something else goes wrong, please
 
 ## Contributing
 
-See the [contributing guide](CONTRIBUTING.md).
+See the [contributing guide](CONTRIBUTING.md). Thanks to
+[everyone who contributed](https://github.com/the-cashman/asdf-kube-linter/graphs/contributors).
 
 ## License
 
