@@ -13,8 +13,8 @@ asdf install
 
 - `scripts/lint.bash` checks the scripts and workflows, and `scripts/format.bash`
   fixes the formatting.
-- `bats test` runs the unit tests. They don't need network access.
-- `test/integration.bash 0.6.7 latest` installs these versions with your asdf, runs
+- `bats tests` runs the unit tests. They don't need network access.
+- `tests/integration.bash 0.6.7 latest` installs these versions with your asdf, runs
   them and uninstalls them, all in a temporary directory. It tests the last commit,
   not uncommitted changes.
 - `scripts/check-upstream.bash` checks that the files of all versions exist upstream.
@@ -30,7 +30,7 @@ tests once a day.
   out associative arrays, `mapfile`, `sort -V`, `sed -i` and `grep -P`, for example.
 - If upstream renames its files or tags, the daily test fails. Add the change to the
   list at the top of `lib/utils.bash` and to `get_download_url`, and test the
-  versions on both sides of it in `test/unit.bats` and `.github/workflows/build.yml`.
+  versions on both sides of it in `tests/unit.bats` and `.github/workflows/build.yml`.
 - If upstream tags a version without releasing it, and releases a newer one, add the
   tag to `has_downloads`.
 

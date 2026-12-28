@@ -8,5 +8,5 @@
 
 <!-- Which commands, on which systems, with which kube-linter versions? -->
 
-- [ ] `scripts/lint.bash` and `bats test` pass
+- [ ] `scripts/lint.bash` and `bats tests` pass
 - [ ] New behaviour has a test, and the README is up to date

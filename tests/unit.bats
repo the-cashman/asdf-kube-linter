@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Tests the scripts in bin/ without network access: test/stubs has stand-ins for
+# Tests the scripts in bin/ without network access: tests/stubs has stand-ins for
 # curl, git, uname and arch. Nothing in here uses lib/utils.bash, so tags and
 # file names are what upstream really uses, not what the plugin thinks they are.
 

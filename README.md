@@ -60,7 +60,7 @@ If something else goes wrong, please
 
 ## Contributing
 
-See the [contributing guide](contributing.md).
+See the [contributing guide](CONTRIBUTING.md).
 
 ## License
 

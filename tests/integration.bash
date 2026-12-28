@@ -3,7 +3,7 @@
 # is checked out, not uncommitted changes. Needs network access, and keeps out
 # of the way of asdf's own directories.
 #
-# Usage: test/integration.bash [!]<version>...
+# Usage: tests/integration.bash [!]<version>...
 #
 # A version can be "latest", or latest:<query>. "!" in front means that
 # installing it has to fail.
