@@ -480,7 +480,7 @@ assert_refuses() {
   assert_empty "$ASDF_DOWNLOAD_PATH"
 }
 
-@test "every request has a time limit, and none has GITHUB_API_TOKEN" {
+@test "every request has a time limit, and none has retries or GITHUB_API_TOKEN" {
   export GITHUB_API_TOKEN=secret-token ASDF_INSTALL_VERSION=0.8.3
   publish v0.8.3 kube-linter-linux.tar.gz
   publish_bundle v0.8.3 linux releases/v0.8.3/src/kube-linter
@@ -490,9 +490,10 @@ assert_refuses() {
   assert_success
   # The latest release, whether it has files, the archive and the bundle.
   [ "$(wc -l < curl.log)" -eq 4 ]
-  run ! grep -v -e "--retry-max-time 60 --connect-timeout 30 --speed-limit 1 --speed-time 120" curl.log
+  run ! grep -v -e "--connect-timeout 30 --speed-limit 1 --speed-time 120" curl.log
   [ "$(grep -c -e "--head" curl.log)" -eq 2 ]
-  [ "$(grep -c -e "--retry 0 --max-time 10 --head" curl.log)" -eq 2 ]
+  [ "$(grep -c -e "--max-time 10 --head" curl.log)" -eq 2 ]
+  run ! grep -e "--retry" curl.log
   run ! grep secret-token curl.log
 }
 

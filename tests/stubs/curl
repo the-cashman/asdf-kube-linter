@@ -16,7 +16,7 @@ while [ $# -gt 0 ]; do
     --location | --no-location) location="$1" ;;
     --fail) fail=1 ;;
     --proto) proto="$2" && shift ;;
-    --retry | --retry-max-time | --max-time | --connect-timeout | --speed-limit | --speed-time) shift ;;
+    --max-time | --connect-timeout | --speed-limit | --speed-time) shift ;;
     --silent | --show-error) ;;
     -*) echo "unexpected option $1" >&2 && exit 2 ;;
     *) url="$1" ;;
@@ -45,7 +45,7 @@ if [ -n "${FAKE_CURL_FAILS:-}" ] && [[ "$url" == *"$FAKE_CURL_FAILS"* ]]; then
 fi
 
 if [ -n "${FAKE_CURL_BUSY:-}" ] && [[ "$url" == *"$FAKE_CURL_BUSY"* ]]; then
-  # curl 8.21 exits with 0 here.
+  # curl 8.21 exits with 0 here if ~/.curlrc has a retry-max-time.
   printf '%s' "${format//%\{http_code\}/429}"
   echo "curl: (22) The requested URL returned error: 429" >&2
   exit
