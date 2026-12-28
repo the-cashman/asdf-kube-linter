@@ -7,10 +7,11 @@ set -euo pipefail
 GH_REPO="https://github.com/stackrox/kube-linter"
 TOOL_NAME="kube-linter"
 
-# The limits end a connection that hangs, so that curl tries again, but not for
-# longer than a minute, even if the server asks for more.
+# A download may be silent for two minutes, because some company proxies scan the
+# whole file before they pass it on. After that it has failed. Failures in the
+# first minute are tried again, even if the server asks to wait for longer.
 CURL_OPTS=(--silent --show-error --proto "=https" --retry 3 --retry-max-time 60
-  --connect-timeout 30 --speed-limit 1 --speed-time 30)
+  --connect-timeout 30 --speed-limit 1 --speed-time 120)
 
 # What upstream publishes has changed over time:
 #

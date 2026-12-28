@@ -477,7 +477,7 @@ assert_refuses() {
   assert_success
   # The latest release, whether it has files, the archive and the bundle.
   [ "$(wc -l < curl.log)" -eq 4 ]
-  run ! grep -v -e "--retry-max-time 60 --connect-timeout 30 --speed-limit 1 --speed-time 30" curl.log
+  run ! grep -v -e "--retry-max-time 60 --connect-timeout 30 --speed-limit 1 --speed-time 120" curl.log
   [ "$(grep -c -e "--head" curl.log)" -eq 2 ]
   [ "$(grep -c -e "--retry 0 --max-time 10 --head" curl.log)" -eq 2 ]
   run ! grep secret-token curl.log
