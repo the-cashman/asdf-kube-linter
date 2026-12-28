@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/the-cashman/asdf-kube-linter/compare/v1.2.0...v1.2.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* don't wait for a busy server ([#13](https://github.com/the-cashman/asdf-kube-linter/issues/13)) ([01a7588](https://github.com/the-cashman/asdf-kube-linter/commit/01a7588b434434b162db57d540501df3a2f059d5))
+
 ## [1.2.0](https://github.com/the-cashman/asdf-kube-linter/compare/v1.1.0...v1.2.0) (2026-12-28)
 
 
