@@ -2,46 +2,95 @@ name: Test
 
 on:
   push:
-    branches:
-      - "*"
-  schedule:
-    - cron: "0 23 * * *"
+    branches: [main]
   pull_request:
+  schedule:
+    # Daily, to notice soon if a new kube-linter release breaks something.
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  plugin_test:
-    name: asdf plugin test
+  unit:
+    name: Unit tests (${{ matrix.name }})
     strategy:
+      fail-fast: false
       matrix:
         include:
-          # Linux amd64
-          - os: ubuntu-22.04
-            version: "0.5.0"
-          - os: ubuntu-22.04
-            version: "0.7.2"
-
-          # macOS amd64 (Intel)
-          - os: macos-13
-            version: "0.5.0"
-          - os: macos-13
-            version: "0.7.2"
-
-          # Linux arm64
-          - os: ubuntu-22.04-arm
-            version: "0.7.2"
-
-          # macOS arm64 (Apple Silicon)
-          - os: macos-latest
-            version: "0.7.2"
+          - name: Linux
+            os: ubuntu-latest
+          - name: macOS
+            os: macos-latest
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Run asdf plugin test for version ${{ matrix.version }}
-        uses: asdf-vm/actions/plugin-test@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          command: kube-linter --help
-          version: ${{ matrix.version }}
+          persist-credentials: false
+
+      - name: Install the tools in .tool-versions
+        uses: asdf-vm/actions/install@b7bcd026f18772e44fe1026d729e1611cc435d47 # v4.0.1
+
+      - run: bats test
+
+  # asdf-vm/actions/plugin-test isn't enough here: since asdf 0.16, "asdf plugin
+  # test" installs the tool but never runs it.
+  integration:
+    name: Install (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest and the latest version, and both sides of every change in
+        # lib/utils.bash. "!" means that installing it has to fail.
+        include:
+          - name: macOS arm64
+            os: macos-latest
+            versions: "0.0.2 0.4.0 0.5.0 0.6.0 0.6.1 0.6.7 0.6.8 0.7.6 0.8.1 latest !0.7.7"
+          - name: macOS x86_64
+            os: macos-26-intel
+            versions: "0.0.2 0.4.0 0.5.0 0.6.0 0.6.1 0.6.7 0.6.8 0.7.6 0.8.1 latest !0.7.7"
+          - name: Linux x86_64
+            os: ubuntu-latest
+            versions: "0.0.2 0.4.0 0.5.0 0.6.0 0.6.1 0.6.7 0.6.8 0.7.6 0.8.1 latest !0.7.7"
+          - name: Linux arm64
+            os: ubuntu-24.04-arm
+            versions: "!0.6.7 0.6.8 0.7.6 0.8.1 latest !0.7.7"
+          - name: macOS arm64, asdf 0.15
+            os: macos-latest
+            versions: "0.5.0 0.6.8 latest:0.7 latest !0.7.7"
+            asdf_branch: v0.15.0
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install asdf
+        uses: asdf-vm/actions/setup@b7bcd026f18772e44fe1026d729e1611cc435d47 # v4.0.1
+        with:
+          asdf_branch: ${{ matrix.asdf_branch }}
+
+      - name: Install and run kube-linter
+        run: |
+          read -r -a versions <<< "$VERSIONS"
+          test/integration.bash "${versions[@]}"
         env:
-          GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSIONS: ${{ matrix.versions }}
+
+  upstream:
+    name: Files exist upstream
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: scripts/check-upstream.bash
