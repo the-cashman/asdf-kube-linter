@@ -1,3 +1,5 @@
 #!/usr/bin/env bash
-# macOS's arch -x86_64 only works if Rosetta 2 is installed.
-[ -n "${FAKE_ROSETTA:-}" ]
+# The arch of GNU coreutils, which people may have in PATH on macOS. It must not
+# be used to find Rosetta 2.
+echo "arch: invalid option -- 'x'" >&2
+exit 1

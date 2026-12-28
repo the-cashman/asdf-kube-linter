@@ -1,22 +1,40 @@
 #!/usr/bin/env bash
 # Serves the files in $BATS_TEST_TMPDIR/releases as if they were on GitHub, and
-# logs how it was called. FAKE_CURL_FAILS is a part of the URLs for which the
-# connection breaks halfway.
+# logs how it was called. FAKE_LATEST is the tag of the latest release.
+# FAKE_CURL_FAILS is a part of the URLs for which the connection breaks halfway,
+# and FAKE_CURL_BUSY of those that get "429 Too Many Requests".
 
 echo "curl $*" >> "$BATS_TEST_TMPDIR/curl.log"
 
-head="" file=/dev/stdout format="" url=""
+head="" location="" fail="" proto="" file=/dev/stdout format="" url=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    -*I) head=1 ;;
-    -o) file="$2" && shift ;;
-    -w) format="$2" && shift ;;
-    --proto | --retry | --connect-timeout) shift ;;
-    -*) ;;
+    --head) head=1 ;;
+    --output) file="$2" && shift ;;
+    --write-out) format="$2" && shift ;;
+    --location | --no-location) location="$1" ;;
+    --fail) fail=1 ;;
+    --proto) proto="$2" && shift ;;
+    --retry | --retry-max-time | --max-time | --connect-timeout | --speed-limit | --speed-time) shift ;;
+    --silent | --show-error) ;;
+    -*) echo "unexpected option $1" >&2 && exit 2 ;;
     *) url="$1" ;;
   esac
   shift
 done
+
+if [ "$proto" != "=https" ]; then
+  echo "redirects to http must be off" >&2
+  exit 2
+fi
+# GitHub redirects to the file, and answers with a page if there is none.
+if [ -z "$head" ] && { [ "$location" != "--location" ] || [ -z "$fail" ]; }; then
+  echo "a download needs --location and --fail" >&2
+  exit 2
+elif [ -n "$head" ] && [ "$location" != "--no-location" ]; then
+  echo "--head needs --no-location to see the redirect" >&2
+  exit 2
+fi
 
 if [ -n "${FAKE_CURL_FAILS:-}" ] && [[ "$url" == *"$FAKE_CURL_FAILS"* ]]; then
   printf 'half a fi' > "$file"
@@ -25,7 +43,20 @@ if [ -n "${FAKE_CURL_FAILS:-}" ] && [[ "$url" == *"$FAKE_CURL_FAILS"* ]]; then
   exit 18
 fi
 
-release="$BATS_TEST_TMPDIR/releases/${url#https://github.com/stackrox/kube-linter/releases/download/}"
+if [ -n "${FAKE_CURL_BUSY:-}" ] && [[ "$url" == *"$FAKE_CURL_BUSY"* ]]; then
+  # curl 8.21 exits with 0 here.
+  printf '%s' "${format//%\{http_code\}/429}"
+  echo "curl: (22) The requested URL returned error: 429" >&2
+  exit
+fi
+
+repo="https://github.com/stackrox/kube-linter"
+if [ "$url" = "$repo/releases/latest" ]; then
+  printf '%s' "${format//%\{redirect_url\}/$repo/releases/tag/$FAKE_LATEST}"
+  exit
+fi
+
+release="$BATS_TEST_TMPDIR/releases/${url#"$repo/releases/download/"}"
 if [ ! -f "$release" ]; then
   printf '%s' "${format//%\{http_code\}/404}"
   if [ -z "$head" ]; then
@@ -36,4 +67,5 @@ elif [ -n "$head" ]; then
   printf '%s' "${format//%\{http_code\}/302}"
 else
   cat "$release" > "$file"
+  printf '%s' "${format//%\{http_code\}/200}"
 fi

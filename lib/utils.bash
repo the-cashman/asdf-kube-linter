@@ -7,6 +7,11 @@ set -euo pipefail
 GH_REPO="https://github.com/stackrox/kube-linter"
 TOOL_NAME="kube-linter"
 
+# The limits end a connection that hangs, so that curl tries again, but not for
+# longer than a minute, even if the server asks for more.
+CURL_OPTS=(--silent --show-error --proto "=https" --retry 3 --retry-max-time 60
+  --connect-timeout 30 --speed-limit 1 --speed-time 30)
+
 # What upstream publishes has changed over time:
 #
 #   0.0.2  first version with downloads: a tar.gz for x86_64, tag without a "v"
@@ -45,9 +50,25 @@ has_downloads() {
   esac
 }
 
+# With the full path, because GNU coreutils has another arch command.
+rosetta_works() {
+  /usr/bin/arch -x86_64 /usr/bin/true 2> /dev/null
+}
+
+# Prints the architecture of the machine. If asdf runs under Rosetta 2, uname
+# says x86_64 on Apple Silicon too.
+get_arch() {
+  if [ "$(uname -s)" = "Darwin" ] &&
+    [ "$(/usr/sbin/sysctl -n hw.optional.arm64 2> /dev/null)" = "1" ]; then
+    printf 'arm64\n'
+  else
+    uname -m
+  fi
+}
+
 # Prints the platform as it is spelled in upstream's file names.
 get_platform() {
-  local version="$1" os
+  local version="$1" os arch
 
   case "$(uname -s)" in
     Linux) os="linux" ;;
@@ -55,20 +76,21 @@ get_platform() {
     *) fail "unsupported operating system $(uname -s): only Linux and macOS are supported" ;;
   esac
 
-  case "$(uname -m)" in
+  arch=$(get_arch)
+  case "$arch" in
     x86_64 | amd64)
       printf '%s\n' "$os"
       return
       ;;
     arm64 | aarch64) ;;
-    *) fail "unsupported architecture $(uname -m): upstream only builds for x86_64 and arm64" ;;
+    *) fail "unsupported architecture $arch: upstream only builds for x86_64 and arm64" ;;
   esac
 
   if version_at_least "$version" 0.6.8; then
     printf '%s_arm64\n' "$os"
   elif [ "$os" = "linux" ]; then
     fail "$version has no Linux arm64 build, only 0.6.8 and newer have one"
-  elif arch -x86_64 /usr/bin/true 2> /dev/null; then
+  elif rosetta_works; then
     log "$version has no Apple Silicon build: using the Intel build, which runs under Rosetta 2"
     printf '%s\n' "$os"
   else
@@ -100,41 +122,80 @@ get_bundle_url() {
   fi
 }
 
+# Looks at the status too, because curl 8.21 exits with 0 if the server is busy
+# for longer than --retry-max-time.
 fetch() {
-  local url="$1" file="$2"
-  curl -fsSL --proto '=https' --retry 3 --connect-timeout 30 -o "$file" "$url"
+  local url="$1" file="$2" status
+  status=$(curl "${CURL_OPTS[@]}" --fail --location --output "$file" \
+    --write-out '%{http_code}' "$url") && [ "$status" = "200" ]
+}
+
+# Prints something about a URL without downloading it: look_up <format> <url>.
+# The plugin works without the answer, so this doesn't wait long for it.
+# --no-location is for people who have "location" in ~/.curlrc.
+look_up() {
+  curl "${CURL_OPTS[@]}" --retry 0 --max-time 10 --head --no-location \
+    --output /dev/null --write-out "$1" "$2" 2> /dev/null
 }
 
 # Succeeds only if the server says that there is nothing at this URL, not if it
 # can't be reached.
 is_missing() {
-  [ "$(curl -sI --connect-timeout 30 -o /dev/null -w '%{http_code}' "$1")" = "404" ]
+  [ "$(look_up '%{http_code}' "$1")" = "404" ]
 }
 
-# Prints the versions that can be installed, oldest first, one per line.
+# Prints the version that github.com/stackrox/kube-linter/releases/latest
+# redirects to, or nothing if that can't be found out.
+latest_release() {
+  local url
+  url=$(look_up '%{redirect_url}' "$GH_REPO/releases/latest") || return 0
+  if [[ "$url" =~ /releases/tag/v?([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+    printf '%s\n' "${BASH_REMATCH[1]}"
+  fi
+}
+
+# Prints the versions that can be installed, oldest first, one per line. With a
+# query, prints only those that start with it: 0.6 matches 0.6.8, but not 0.60.0.
 list_versions() {
-  local tags version count
+  local query="${1:-}" oldest="0.0.0" tags latest version count
   local -a versions
 
-  tags=$(git ls-remote --tags --refs "$GH_REPO") || fail "could not list the tags of $GH_REPO"
+  # Nothing can run older versions there. On macOS, Rosetta 2 usually can.
+  case "$(uname -s) $(uname -m)" in
+    "Linux arm64" | "Linux aarch64") oldest="0.6.8" ;;
+  esac
+
+  # From /, because git fails in a directory with a broken .git.
+  tags=$(cd / && git ls-remote --tags --refs "$GH_REPO") ||
+    fail "could not list the tags of $GH_REPO"
+  # What is newer than the latest release is a pre-release, or has no release yet.
+  latest=$(latest_release)
   versions=()
   for version in $(
     printf '%s\n' "$tags" |
       sed -n -E 's|.*refs/tags/v?([0-9]+\.[0-9]+\.[0-9]+)$|\1|p' |
       sort -u -t. -k1,1n -k2,2n -k3,3n
   ); do
-    if has_downloads "$version"; then
+    if [ -n "$latest" ] && ! version_at_least "$latest" "$version"; then
+      break
+    fi
+    if [[ "$version." == "${query:+$query.}"* ]] &&
+      version_at_least "$version" "$oldest" && has_downloads "$version"; then
       versions+=("$version")
     fi
   done
 
-  # A new tag may not have a release yet, and many never got one.
+  # The newest one may not have files, or not yet: 0.8.1 got them 11 minutes after
+  # its release, and upstream has skipped many versions.
   count=${#versions[@]}
   while ((count > 0)) && is_missing "$(get_download_url "${versions[count - 1]}" linux)"; do
     count=$((count - 1))
   done
 
-  ((count > 0)) || fail "found no versions at $GH_REPO"
+  if ((count == 0)); then
+    [ -z "$query" ] || fail "found no version for this machine that matches '$query'"
+    fail "found no version for this machine at $GH_REPO"
+  fi
   printf '%s\n' "${versions[@]:0:count}"
 }
 
@@ -142,11 +203,9 @@ list_all() {
   list_versions | paste -s -d ' ' -
 }
 
-# Prints the newest version, or the newest one that starts with the query: 0.6
-# matches 0.6.8 but not 0.60.0. Upstream has no pre-releases, and list_versions
-# would leave them out.
+# Prints the newest version, or the newest one that matches the query.
 latest_stable() {
-  local query="${1:-}" versions version latest=""
+  local query="${1:-}" versions
 
   # asdf before 0.16 passes this if the user gave no query.
   if [ "$query" = "[0-9]" ]; then
@@ -155,15 +214,8 @@ latest_stable() {
   query="${query#v}"
   query="${query%.}"
 
-  versions=$(list_versions)
-  for version in $versions; do
-    case "$version." in
-      "${query:+$query.}"*) latest="$version" ;;
-    esac
-  done
-
-  [ -n "$latest" ] || fail "no version matches '$query'"
-  printf '%s\n' "$latest"
+  versions=$(list_versions "$query")
+  printf '%s\n' "${versions##*$'\n'}"
 }
 
 sha256() {
@@ -186,11 +238,8 @@ verify_checksum() {
     log "upstream publishes no checksum for $version: not verified"
     return
   fi
-  if ! fetch "$url" "$bundle"; then
-    is_missing "$url" || fail "could not download $url"
-    log "upstream published no checksum for $version: not verified"
-    return
-  fi
+  fetch "$url" "$bundle" ||
+    fail "could not download the checksum, so $version can't be verified: $url"
 
   expected=$(
     tr -d ' \n' < "$bundle" |
@@ -214,6 +263,8 @@ download_release() {
   local version platform url
 
   require_version_install
+  # This plugin has always accepted v0.7.2 as well, so people may have that in
+  # their .tool-versions. asdf-hadolint never did, so it doesn't.
   version="${ASDF_INSTALL_VERSION#v}"
   [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
     fail "'$ASDF_INSTALL_VERSION' is not a version number like 0.8.3"
@@ -232,7 +283,9 @@ download_release() {
   fetch "$url" "$work_dir/download" || fail "could not download $TOOL_NAME $version"
   case "$url" in
     *.tar.gz)
-      tar -xzf "$work_dir/download" -C "$work_dir" "$TOOL_NAME" || fail "could not extract $url"
+      # As root, tar would restore the owner, which many containers don't allow.
+      tar --no-same-owner -xzf "$work_dir/download" -C "$work_dir" "$TOOL_NAME" ||
+        fail "could not extract $url"
       ;;
     *) mv "$work_dir/download" "$work_dir/$TOOL_NAME" ;;
   esac
@@ -247,13 +300,19 @@ install_version() {
 
   require_version_install
   [ -f "$source" ] || fail "$source does not exist: bin/download has to run first"
-  # Try it before anything is put into the install directory.
-  output=$("$source" version 2>&1) || fail "the download does not work on this machine: $output"
+  # If this fails, the download is of no use either.
+  trap 'rm -f "$ASDF_DOWNLOAD_PATH/$TOOL_NAME"' EXIT
 
-  mkdir -p "$bin_dir"
-  if ! cp "$source" "$bin_dir/$TOOL_NAME"; then
+  # Try it before anything is put into the install directory. It has to print a
+  # version, because bash runs an empty file successfully too. That can be another
+  # version than this one: 0.6.3 says that it is 0.6.2.
+  output=$("$source" version 2>&1) || fail "the download does not work on this machine: $output"
+  [[ "$output" =~ [0-9]+\.[0-9]+\.[0-9]+ ]] || fail "the download is not $TOOL_NAME: $output"
+
+  if ! mkdir -p "$bin_dir" || ! cp "$source" "$bin_dir/$TOOL_NAME"; then
     rm -f "$bin_dir/$TOOL_NAME"
     fail "could not copy $TOOL_NAME to $bin_dir"
   fi
+  trap - EXIT
   log "installed $TOOL_NAME $ASDF_INSTALL_VERSION"
 }

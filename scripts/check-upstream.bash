@@ -26,18 +26,18 @@ done
 # list_versions leaves out a new version whose files it can't find, so a rename
 # upstream shows up as a latest release that isn't offered.
 newest="${versions##*$'\n'}"
-latest=$(curl -sSI --retry 3 --connect-timeout 30 -o /dev/null -w '%{redirect_url}' "$GH_REPO/releases/latest")
-if [[ "$latest" != */tag/"$newest" && "$latest" != */tag/v"$newest" ]]; then
-  printf 'The latest release is %s, but the newest version offered is %s.\n' "$latest" "$newest" >&2
-  exit 1
+latest=$(latest_release)
+[ -n "$latest" ] || fail "could not find out the latest release"
+if [ "$newest" != "$latest" ]; then
+  fail "the latest release is '$latest', but the newest version offered is $newest"
 fi
 
 # One curl for all of them, so that it can reuse the connection.
 args=()
 for url in "${urls[@]}"; do
-  args+=(-o /dev/null "$url")
+  args+=(--output /dev/null "$url")
 done
-results=$(curl -sSI --retry 3 --connect-timeout 30 -w '%{http_code} %{url_effective}\n' "${args[@]}")
+results=$(curl "${CURL_OPTS[@]}" --head --write-out '%{http_code} %{url_effective}\n' "${args[@]}")
 
 # GitHub redirects to the file if it exists.
 if broken=$(grep -v '^302 ' <<< "$results"); then

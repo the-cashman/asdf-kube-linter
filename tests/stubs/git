@@ -3,4 +3,9 @@ if [ -n "${FAKE_GIT_FAILS:-}" ]; then
   echo "fatal: unable to access the repository" >&2
   exit 128
 fi
+# What the current directory has in .git can make git fail, so / is safest.
+if [ "$PWD" != "/" ]; then
+  echo "fatal: not a git repository" >&2
+  exit 128
+fi
 cat "$BATS_TEST_TMPDIR/tags"

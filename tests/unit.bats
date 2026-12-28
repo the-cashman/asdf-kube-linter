@@ -9,7 +9,7 @@ setup() {
   cd "$BATS_TEST_TMPDIR" || return
   cp "$BATS_TEST_DIRNAME/fixtures/tags.txt" tags
 
-  export FAKE_OS=Linux FAKE_ARCH=x86_64
+  export FAKE_OS=Linux FAKE_ARCH=x86_64 FAKE_LATEST=v0.8.3
   export ASDF_INSTALL_TYPE=version
   export ASDF_DOWNLOAD_PATH="$BATS_TEST_TMPDIR/download dir"
   export ASDF_INSTALL_PATH="$BATS_TEST_TMPDIR/install dir"
@@ -19,14 +19,17 @@ setup() {
 
 # Runs a script in bin/. The short PATH makes macOS use its own bash 3.2.
 plugin() {
-  PATH="$BATS_TEST_DIRNAME/stubs:/usr/bin:/bin" "$BATS_TEST_DIRNAME/../bin/$1" "${@:2}"
+  BASH_ENV="$BATS_TEST_DIRNAME/stubs/env.bash" PATH="$BATS_TEST_DIRNAME/stubs:/usr/bin:/bin" \
+    "$BATS_TEST_DIRNAME/../bin/$1" "${@:2}"
 }
 
 # Publishes a kube-linter for the curl stub: publish <tag> <file name>
 publish() {
   local dir="$BATS_TEST_TMPDIR/releases/$1"
   mkdir -p "$dir/src"
-  printf '#!/bin/sh\necho "%s %s"\n' "$1" "$2" > "$dir/src/kube-linter"
+  # Like the real one, it only prints its version if it is asked to.
+  # shellcheck disable=SC2016
+  printf '#!/bin/sh\n[ "$1" = version ] && echo "%s %s"\n' "$1" "$2" > "$dir/src/kube-linter"
   case "$2" in
     *.tar.gz)
       touch "$dir/src/LICENSE" "$dir/src/README.md"
@@ -82,11 +85,12 @@ assert_empty() {
 assert_downloads() {
   echo "$*"
   publish "${4%/*}" "${4#*/}"
+  publish_bundle "${4%/*}" "$(sed 's/^kube-linter-//; s/[.]tar[.]gz$//' <<< "${4#*/}")" "releases/${4%/*}/src/kube-linter"
   rm -f curl.log
   FAKE_OS="$2" FAKE_ARCH="$3" ASDF_INSTALL_VERSION="$1" run --separate-stderr plugin download
   assert_success
   [ "$(ls -A "$ASDF_DOWNLOAD_PATH")" = "kube-linter" ]
-  [ "$("$ASDF_DOWNLOAD_PATH/kube-linter")" = "${4%/*} ${4#*/}" ]
+  [ "$("$ASDF_DOWNLOAD_PATH/kube-linter" version)" = "${4%/*} ${4#*/}" ]
   # Nothing else was tried first.
   [ "$(sed -n -e '1s/.* //p' curl.log)" = "https://github.com/stackrox/kube-linter/releases/download/$4" ]
 }
@@ -107,6 +111,7 @@ assert_downloads() {
 
 @test "list-all sorts by number" {
   printf 'x\trefs/tags/%s\n' v0.10.0 v0.9.10 v1.0.0 v0.9.9 > tags
+  export FAKE_LATEST=v1.0.0
   publish v1.0.0 kube-linter-linux.tar.gz
   run --separate-stderr plugin list-all
   assert_success
@@ -115,24 +120,73 @@ assert_downloads() {
 
 @test "list-all leaves out new tags that have no release yet" {
   printf 'x\trefs/tags/%s\n' v0.9.0 v0.9.1 v0.10.0 >> tags
+  export FAKE_LATEST=v0.9.0
   publish v0.9.0 kube-linter-linux.tar.gz
   run --separate-stderr plugin list-all
   assert_success
   [ "${output##* 0.7.6}" = " 0.8.1 0.8.3 0.9.0" ]
 }
 
-@test "list-all leaves out pre-releases and tags that aren't versions" {
-  printf 'x\trefs/tags/%s\n' v0.9.0-rc.1 v0.9 nightly chart-1.2.3 >> tags
+@test "list-all leaves out a new release that has no files yet" {
+  printf 'x\trefs/tags/%s\n' v0.9.0 v0.9.1 >> tags
+  export FAKE_LATEST=v0.9.1
   publish v0.8.3 kube-linter-linux.tar.gz
   run --separate-stderr plugin list-all
   assert_success
   [ "${output##* 0.7.6}" = " 0.8.1 0.8.3" ]
 }
 
-@test "list-all keeps a new tag if it can't find out whether it is released" {
-  FAKE_CURL_FAILS=github.com run --separate-stderr plugin list-all
+@test "list-all and latest-stable leave out what upstream marks as a pre-release" {
+  printf 'x\trefs/tags/%s\n' v0.9.0 >> tags
+  publish v0.8.3 kube-linter-linux.tar.gz
+  publish v0.9.0 kube-linter-linux.tar.gz
+  run --separate-stderr plugin list-all
   assert_success
   [ "${output##* 0.7.6}" = " 0.8.1 0.8.3" ]
+  run --separate-stderr plugin latest-stable
+  assert_success
+  [ "$output" = "0.8.3" ]
+}
+
+@test "list-all stops at the latest release even if it can't be installed" {
+  export FAKE_LATEST=v0.8.0
+  publish v0.7.6 kube-linter-linux.tar.gz
+  publish v0.8.3 kube-linter-linux.tar.gz
+  run --separate-stderr plugin list-all
+  assert_success
+  [ "${output##* 0.7.5}" = " 0.7.6" ]
+}
+
+@test "list-all leaves out pre-releases and tags that aren't versions" {
+  # There is no 0.6.9, so it would show if one of these were taken for it.
+  printf 'x\trefs/tags/%s\n' v0.6.9-rc.1 0.6.9.1 chart-0.6.9 v0.6 nightly >> tags
+  publish v0.8.3 kube-linter-linux.tar.gz
+  run --separate-stderr plugin list-all
+  assert_success
+  [ "${output##* 0.6.7}" = " 0.6.8 0.7.0 0.7.1 0.7.2 0.7.3 0.7.4 0.7.5 0.7.6 0.8.1 0.8.3" ]
+}
+
+@test "list-all on Linux arm64 only prints versions with a build for it" {
+  publish v0.8.3 kube-linter-linux.tar.gz
+  for arch in aarch64 arm64; do
+    FAKE_ARCH="$arch" run --separate-stderr plugin list-all
+    assert_success
+    [ "$output" = "0.6.8 0.7.0 0.7.1 0.7.2 0.7.3 0.7.4 0.7.5 0.7.6 0.8.1 0.8.3" ]
+  done
+  FAKE_ARCH=aarch64 run --separate-stderr plugin latest-stable 0.5
+  assert_failure "found no version for this machine that matches '0.5'"
+
+  # Rosetta 2 can run the older ones on macOS.
+  FAKE_OS=Darwin FAKE_ARCH=arm64 run --separate-stderr plugin list-all
+  assert_success
+  [ "${output%% *}" = "0.0.2" ]
+}
+
+@test "list-all prints new tags as well if it can't find out what is released" {
+  printf 'x\trefs/tags/%s\n' v0.9.0 >> tags
+  FAKE_CURL_FAILS=github.com run --separate-stderr plugin list-all
+  assert_success
+  [ "${output##* 0.7.6}" = " 0.8.1 0.8.3 0.9.0" ]
 }
 
 @test "list-all fails if git does" {
@@ -143,7 +197,7 @@ assert_downloads() {
 @test "list-all fails if there are no versions" {
   : > tags
   run --separate-stderr plugin list-all
-  assert_failure "found no versions"
+  assert_failure "found no version for this machine"
 }
 
 # bin/latest-stable
@@ -164,6 +218,10 @@ assert_downloads() {
 
 @test "latest-stable prints the newest version that matches the query" {
   publish v0.8.3 kube-linter-linux.tar.gz
+  publish v0.7.6 kube-linter-linux.tar.gz
+  publish v0.6.8 kube-linter-linux.tar.gz
+  publish 0.5.0 kube-linter-linux
+  publish 0.0.4 kube-linter-linux.tar.gz
   while read -r query expected; do
     echo "$query"
     run --separate-stderr plugin latest-stable "$query"
@@ -182,10 +240,28 @@ EOF
 
 @test "latest-stable doesn't confuse 0.1 with 0.10" {
   printf 'x\trefs/tags/%s\n' v0.10.0 >> tags
+  export FAKE_LATEST=v0.10.0
   publish v0.10.0 kube-linter-linux.tar.gz
+  publish 0.1.6 kube-linter-linux.tar.gz
   run --separate-stderr plugin latest-stable 0.1
   assert_success
   [ "$output" = "0.1.6" ]
+}
+
+@test "latest-stable with a query skips versions that never got files" {
+  printf 'x\trefs/tags/%s\n' v0.8.4 v0.8.5 v0.9.0 >> tags
+  export FAKE_LATEST=v0.9.0
+  publish v0.8.3 kube-linter-linux.tar.gz
+  publish v0.9.0 kube-linter-linux.tar.gz
+  run --separate-stderr plugin latest-stable 0.8
+  assert_success
+  [ "$output" = "0.8.3" ]
+  # The latest release, 0.8.5, 0.8.4 and 0.8.3.
+  [ "$(wc -l < curl.log)" -eq 4 ]
+
+  FAKE_CURL_FAILS=/download/ run --separate-stderr plugin latest-stable 0.8
+  assert_success
+  [ "$output" = "0.8.5" ]
 }
 
 @test "latest-stable fails if nothing matches" {
@@ -193,7 +269,7 @@ EOF
   # The last one would match if the query were used as a pattern.
   for query in 7 0.8.2 0.80 "0?8"; do
     run --separate-stderr plugin latest-stable "$query"
-    assert_failure "no version matches '$query'"
+    assert_failure "found no version for this machine that matches '$query'"
   done
 }
 
@@ -248,6 +324,12 @@ EOF
 @test "download uses the native build on Apple Silicon even if Rosetta is there" {
   FAKE_ROSETTA=1 assert_downloads 0.6.8 Darwin arm64 v0.6.8/kube-linter-darwin_arm64.tar.gz
   [ "${stderr/Intel/}" = "$stderr" ]
+}
+
+@test "download uses the native build on Apple Silicon if asdf runs under Rosetta" {
+  export FAKE_APPLE_SILICON=1 FAKE_ROSETTA=1
+  assert_downloads 0.6.8 Darwin x86_64 v0.6.8/kube-linter-darwin_arm64.tar.gz
+  assert_downloads 0.6.7 Darwin x86_64 v0.6.7/kube-linter-darwin
 }
 
 # Checks that a download fails before anything is requested:
@@ -328,20 +410,17 @@ assert_refuses() {
   assert_empty "$ASDF_DOWNLOAD_PATH"
 }
 
-@test "download fails if the bundle can't be downloaded" {
+@test "download fails if the bundle is missing or can't be downloaded" {
   export ASDF_INSTALL_VERSION=0.8.1
   publish v0.8.1 kube-linter-linux.tar.gz
-  FAKE_CURL_FAILS=sigstore run --separate-stderr plugin download
-  assert_failure "could not download https://github.com/stackrox/kube-linter/releases/download/v0.8.1/kube-linter-linux.sigstore.json"
-  assert_empty "$ASDF_DOWNLOAD_PATH"
+  for failure in "" sigstore; do
+    FAKE_CURL_FAILS="$failure" run --separate-stderr plugin download
+    assert_failure "could not download the checksum, so 0.8.1 can't be verified: https://github.com/stackrox/kube-linter/releases/download/v0.8.1/kube-linter-linux.sigstore.json"
+    assert_empty "$ASDF_DOWNLOAD_PATH"
+  done
 }
 
-@test "download says so if upstream published no checksum" {
-  # From 0.8.1 on there should be one, so it looks for it.
-  assert_downloads 0.8.1 Linux x86_64 v0.8.1/kube-linter-linux.tar.gz
-  assert_contains "$stderr" "no checksum for 0.8.1: not verified"
-  grep sigstore curl.log
-
+@test "download says so if upstream publishes no checksum" {
   assert_downloads 0.7.6 Linux x86_64 v0.7.6/kube-linter-linux.tar.gz
   assert_contains "$stderr" "no checksum for 0.7.6: not verified"
   run ! grep sigstore curl.log
@@ -355,6 +434,15 @@ assert_refuses() {
   FAKE_CURL_FAILS=.tar.gz run --separate-stderr plugin download
   assert_failure "could not download kube-linter 0.7.6"
   assert_empty "$ASDF_DOWNLOAD_PATH"
+}
+
+@test "download fails if the server is busy, even if curl exits with 0" {
+  for ASDF_INSTALL_VERSION in 0.6.7 0.7.6; do
+    export ASDF_INSTALL_VERSION
+    FAKE_CURL_BUSY=/download/ run --separate-stderr plugin download
+    assert_failure "could not download kube-linter $ASDF_INSTALL_VERSION"
+    assert_empty "$ASDF_DOWNLOAD_PATH"
+  done
 }
 
 @test "download leaves nothing behind if the file doesn't exist" {
@@ -379,14 +467,19 @@ assert_refuses() {
   assert_empty "$ASDF_DOWNLOAD_PATH"
 }
 
-@test "nothing sends GITHUB_API_TOKEN" {
+@test "every request has a time limit, and none has GITHUB_API_TOKEN" {
   export GITHUB_API_TOKEN=secret-token ASDF_INSTALL_VERSION=0.8.3
   publish v0.8.3 kube-linter-linux.tar.gz
+  publish_bundle v0.8.3 linux releases/v0.8.3/src/kube-linter
   run --separate-stderr plugin list-all
   assert_success
   run --separate-stderr plugin download
   assert_success
-  [ -s curl.log ]
+  # The latest release, whether it has files, the archive and the bundle.
+  [ "$(wc -l < curl.log)" -eq 4 ]
+  run ! grep -v -e "--retry-max-time 60 --connect-timeout 30 --speed-limit 1 --speed-time 30" curl.log
+  [ "$(grep -c -e "--head" curl.log)" -eq 2 ]
+  [ "$(grep -c -e "--retry 0 --max-time 10 --head" curl.log)" -eq 2 ]
   run ! grep secret-token curl.log
 }
 
@@ -395,23 +488,56 @@ assert_refuses() {
 @test "install copies the executable to bin, and nothing else" {
   export ASDF_INSTALL_VERSION=0.8.3
   publish v0.8.3 kube-linter-linux.tar.gz
+  publish_bundle v0.8.3 linux releases/v0.8.3/src/kube-linter
   run --separate-stderr plugin download
   assert_success
   run --separate-stderr plugin install
   assert_success
   [ "$(cd "$ASDF_INSTALL_PATH" && find . -type f)" = "./bin/kube-linter" ]
-  [ "$("$ASDF_INSTALL_PATH/bin/kube-linter")" = "v0.8.3 kube-linter-linux.tar.gz" ]
+  [ "$("$ASDF_INSTALL_PATH/bin/kube-linter" version)" = "v0.8.3 kube-linter-linux.tar.gz" ]
   # asdf install --keep-download keeps it.
   [ -x "$ASDF_DOWNLOAD_PATH/kube-linter" ]
 }
 
-@test "install installs nothing if kube-linter doesn't run" {
-  export ASDF_INSTALL_VERSION=0.8.3
-  printf '#!/bin/sh\necho "Bad CPU type in executable"\nexit 86\n' > "$ASDF_DOWNLOAD_PATH/kube-linter"
+# Puts a script into the download directory and checks that it isn't installed:
+# assert_not_installed <script> <message>
+assert_not_installed() {
+  printf '%s' "$1" > "$ASDF_DOWNLOAD_PATH/kube-linter"
   chmod +x "$ASDF_DOWNLOAD_PATH/kube-linter"
-  run --separate-stderr plugin install
-  assert_failure "does not work on this machine: Bad CPU type in executable"
+  ASDF_INSTALL_VERSION=0.8.3 run --separate-stderr plugin install
+  assert_failure "$2"
   assert_empty "$ASDF_INSTALL_PATH"
+  assert_empty "$ASDF_DOWNLOAD_PATH"
+}
+
+@test "install installs nothing if kube-linter doesn't run" {
+  assert_not_installed 'echo "Bad CPU type in executable"; exit 86' \
+    "does not work on this machine: Bad CPU type in executable"
+}
+
+@test "install installs nothing if the download isn't kube-linter" {
+  # bash runs all of these successfully.
+  assert_not_installed "" "the download is not kube-linter"
+  assert_not_installed "exit 0" "the download is not kube-linter"
+  assert_not_installed "echo hello" "the download is not kube-linter: hello"
+}
+
+@test "install leaves nothing behind if it can't write" {
+  printf 'echo 0.8.3' > "$ASDF_DOWNLOAD_PATH/kube-linter"
+  chmod +x "$ASDF_DOWNLOAD_PATH/kube-linter"
+  touch "$ASDF_INSTALL_PATH/bin"
+  ASDF_INSTALL_VERSION=0.8.3 run --separate-stderr plugin install
+  assert_failure "could not copy kube-linter to"
+  assert_empty "$ASDF_DOWNLOAD_PATH"
+}
+
+@test "install leaves no part of the executable behind if the disk is full" {
+  printf 'echo 0.8.3' > "$ASDF_DOWNLOAD_PATH/kube-linter"
+  chmod +x "$ASDF_DOWNLOAD_PATH/kube-linter"
+  FAKE_CP_FAILS=1 ASDF_INSTALL_VERSION=0.8.3 run --separate-stderr plugin install
+  assert_failure "could not copy kube-linter to"
+  [ -z "$(find "$ASDF_INSTALL_PATH" -type f)" ]
+  assert_empty "$ASDF_DOWNLOAD_PATH"
 }
 
 @test "install fails if there is no download" {
