@@ -1,6 +1,6 @@
 <div align="center">
 
-# asdf-kube-linter [![Build](https://github.com/devlincashman/asdf-kube-linter/actions/workflows/build.yml/badge.svg)](https://github.com/devlincashman/asdf-kube-linter/actions/workflows/build.yml) [![Lint](https://github.com/devlincashman/asdf-kube-linter/actions/workflows/lint.yml/badge.svg)](https://github.com/devlincashman/asdf-kube-linter/actions/workflows/lint.yml)
+# asdf-kube-linter [![Build](https://github.com/the-cashman/asdf-kube-linter/actions/workflows/build.yml/badge.svg)](https://github.com/the-cashman/asdf-kube-linter/actions/workflows/build.yml) [![Lint](https://github.com/the-cashman/asdf-kube-linter/actions/workflows/lint.yml/badge.svg)](https://github.com/the-cashman/asdf-kube-linter/actions/workflows/lint.yml)
 
 
 [kube-linter](https://docs.kubelinter.io/) plugin for the [asdf version manager](https://asdf-vm.com).
@@ -26,7 +26,7 @@ Plugin:
 ```shell
 asdf plugin add kube-linter
 # or
-asdf plugin add kube-linter https://github.com/devlincashman/asdf-kube-linter.git
+asdf plugin add kube-linter https://github.com/the-cashman/asdf-kube-linter.git
 ```
 
 kube-linter:
@@ -52,8 +52,8 @@ install & manage versions.
 
 Contributions of any kind welcome! See the [contributing guide](contributing.md).
 
-[Thanks goes to these contributors](https://github.com/devlincashman/asdf-kube-linter/graphs/contributors)!
+[Thanks goes to these contributors](https://github.com/the-cashman/asdf-kube-linter/graphs/contributors)!
 
 # License
 
-See [LICENSE](LICENSE) © [Devlin Cashman](https://github.com/devlincashman/)
+See [LICENSE](LICENSE) © [The Cashman](https://github.com/the-cashman/)
