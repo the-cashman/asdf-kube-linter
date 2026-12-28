@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# macOS's arch -x86_64 only works if Rosetta 2 is installed.
+[ -n "${FAKE_ROSETTA:-}" ]

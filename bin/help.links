@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+
+cat << 'EOF'
+Git Repository:	https://github.com/stackrox/kube-linter
+Documentation:	https://docs.kubelinter.io
+EOF

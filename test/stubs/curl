@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Serves the files in $BATS_TEST_TMPDIR/releases as if they were on GitHub, and
+# logs how it was called. FAKE_CURL_FAILS is a part of the URLs for which the
+# connection breaks halfway.
+
+echo "curl $*" >> "$BATS_TEST_TMPDIR/curl.log"
+
+head="" file=/dev/stdout format="" url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -*I) head=1 ;;
+    -o) file="$2" && shift ;;
+    -w) format="$2" && shift ;;
+    --proto | --retry | --connect-timeout) shift ;;
+    -*) ;;
+    *) url="$1" ;;
+  esac
+  shift
+done
+
+if [ -n "${FAKE_CURL_FAILS:-}" ] && [[ "$url" == *"$FAKE_CURL_FAILS"* ]]; then
+  printf 'half a fi' > "$file"
+  printf '%s' "${format//%\{http_code\}/000}"
+  echo "curl: (18) transfer closed" >&2
+  exit 18
+fi
+
+release="$BATS_TEST_TMPDIR/releases/${url#https://github.com/stackrox/kube-linter/releases/download/}"
+if [ ! -f "$release" ]; then
+  printf '%s' "${format//%\{http_code\}/404}"
+  if [ -z "$head" ]; then
+    echo "curl: (22) The requested URL returned error: 404" >&2
+    exit 22
+  fi
+elif [ -n "$head" ]; then
+  printf '%s' "${format//%\{http_code\}/302}"
+else
+  cat "$release" > "$file"
+fi
