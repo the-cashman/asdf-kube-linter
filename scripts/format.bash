@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Formats all scripts.
+# Formats all scripts. The style is in .editorconfig.
 
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-shfmt -i 2 -ci -sr -w .
+shfmt --write .

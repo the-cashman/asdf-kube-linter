@@ -17,6 +17,8 @@ concurrency:
 jobs:
   unit:
     name: Unit tests (${{ matrix.name }})
+    # Not in the daily run: they don't use upstream, so they can't notice changes.
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:

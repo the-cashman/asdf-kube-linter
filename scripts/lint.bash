@@ -12,5 +12,5 @@ while IFS= read -r file; do
 done < <(shfmt -f .)
 
 shellcheck --external-sources --source-path=SCRIPTDIR "${files[@]}"
-shfmt -i 2 -ci -sr -d .
+shfmt --diff .
 actionlint
