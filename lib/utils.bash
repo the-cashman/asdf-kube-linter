@@ -8,9 +8,10 @@ GH_REPO="https://github.com/stackrox/kube-linter"
 TOOL_NAME="kube-linter"
 
 # A download may be silent for two minutes, because some company proxies scan the
-# whole file before they pass it on. After that it has failed. Failures in the
-# first minute are tried again, even if the server asks to wait for longer.
-CURL_OPTS=(--silent --show-error --proto "=https" --retry 3 --retry-max-time 60
+# whole file before they pass it on. After that it has failed. There is no --retry,
+# because curl 7.76 then waits for as long as a busy server asks it to, whatever
+# --retry-max-time says.
+CURL_OPTS=(--silent --show-error --proto "=https"
   --connect-timeout 30 --speed-limit 1 --speed-time 120)
 
 # What upstream publishes has changed over time:
@@ -124,8 +125,7 @@ get_bundle_url() {
   fi
 }
 
-# Looks at the status too, because curl 8.21 exits with 0 if the server is busy
-# for longer than --retry-max-time.
+# Looks at the status too, because --fail is content with everything below 400.
 fetch() {
   local url="$1" file="$2" status
   status=$(curl "${CURL_OPTS[@]}" --fail --location --output "$file" \
@@ -136,7 +136,7 @@ fetch() {
 # The plugin works without the answer, so this doesn't wait long for it.
 # --no-location is for people who have "location" in ~/.curlrc.
 look_up() {
-  curl "${CURL_OPTS[@]}" --retry 0 --max-time 10 --head --no-location \
+  curl "${CURL_OPTS[@]}" --max-time 10 --head --no-location \
     --output /dev/null --write-out "$1" "$2" 2> /dev/null
 }
 
