@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# The arch of GNU coreutils, which people may have in PATH on macOS. It must not
+# be used to find Rosetta 2.
+echo "arch: invalid option -- 'x'" >&2
+exit 1
