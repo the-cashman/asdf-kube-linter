@@ -562,12 +562,14 @@ assert_not_installed() {
 }
 
 @test "install does nothing if a path is empty" {
-  printf 'echo 0.8.3' > "$ASDF_DOWNLOAD_PATH/kube-linter"
+  printf 'touch "%s/ran"; echo 0.8.3' "$BATS_TEST_TMPDIR" > "$ASDF_DOWNLOAD_PATH/kube-linter"
+  chmod +x "$ASDF_DOWNLOAD_PATH/kube-linter"
   export ASDF_INSTALL_VERSION=0.8.3
   for name in ASDF_INSTALL_PATH ASDF_DOWNLOAD_PATH; do
     run --separate-stderr env "$name=" /bin/bash -c '"$1" 2>&1' bash "$BATS_TEST_DIRNAME/../bin/install"
     [ "$status" -ne 0 ]
     assert_contains "$output" "$name: parameter null or not set"
+    assert_gone ran
     [ -d "$ASDF_INSTALL_PATH" ]
     [ -e "$ASDF_DOWNLOAD_PATH/kube-linter" ]
   done
