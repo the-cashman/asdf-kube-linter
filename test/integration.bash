@@ -11,7 +11,9 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-test_dir=$(mktemp -d)
+# Without a template, mktemp ignores TMPDIR on macOS.
+tmp=${TMPDIR:-/tmp}
+test_dir=$(mktemp -d "${tmp%/}/asdf-kube-linter.XXXXXX")
 trap 'rm -rf "$test_dir"' EXIT
 
 fail() {
@@ -79,6 +81,9 @@ for argument in "$@"; do
     expected="$native"
   fi
   grep -q -E "$expected" <<< "$description" || fail "$version is for another architecture"
+
+  asdf uninstall kube-linter "$version"
+  [ ! -e "$installs/$version" ] || fail "$version is still there after uninstalling it"
 done
 
 printf '\nPASSED: %s\n' "$*"
