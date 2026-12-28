@@ -80,7 +80,8 @@ for argument in "$@"; do
     fail "$version left files in the download directory"
 
   # Runs asdf's shim. 0.4.0 to 0.6.4 print the commit after the version.
-  output=$(ASDF_KUBE_LINTER_VERSION="$version" kube-linter version)
+  printf 'kube-linter %s\n' "$version" > .tool-versions
+  output=$(kube-linter version)
   printf 'kube-linter version: %s\n' "$output"
   [[ "$output" =~ ^v?"$version"(-|$) ]] || fail "$version says that it is $output"
 

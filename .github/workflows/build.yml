@@ -25,8 +25,8 @@ jobs:
         include:
           - name: Linux
             os: ubuntu-latest
-          - name: macOS arm64
-            os: macos-latest
+          # Not on arm64 as well: the tests don't depend on the architecture, and
+          # those runners are scarce. The same goes for asdf 0.15 below.
           - name: macOS x86_64
             os: macos-26-intel
     runs-on: ${{ matrix.os }}
@@ -63,8 +63,8 @@ jobs:
           - name: Linux arm64
             os: ubuntu-24.04-arm
             versions: "!0.6.7 0.6.8 0.7.6 0.8.1 latest !0.7.7"
-          - name: macOS arm64, asdf 0.15
-            os: macos-latest
+          - name: Linux x86_64, asdf 0.15
+            os: ubuntu-latest
             versions: "0.5.0 0.6.8 latest:0.7 latest !0.7.7"
             asdf_branch: v0.15.0
           - name: macOS x86_64, asdf 0.15
