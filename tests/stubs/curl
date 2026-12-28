@@ -2,7 +2,8 @@
 # Serves the files in $BATS_TEST_TMPDIR/releases as if they were on GitHub, and
 # logs how it was called. FAKE_LATEST is the tag of the latest release.
 # FAKE_CURL_FAILS is a part of the URLs for which the connection breaks halfway,
-# and FAKE_CURL_BUSY of those that get "429 Too Many Requests".
+# and FAKE_CURL_BUSY of those that get "429 Too Many Requests". FAKE_STATUS is the
+# status of successful downloads.
 
 echo "curl $*" >> "$BATS_TEST_TMPDIR/curl.log"
 
@@ -67,5 +68,5 @@ elif [ -n "$head" ]; then
   printf '%s' "${format//%\{http_code\}/302}"
 else
   cat "$release" > "$file"
-  printf '%s' "${format//%\{http_code\}/200}"
+  printf '%s' "${format//%\{http_code\}/${FAKE_STATUS:-200}}"
 fi

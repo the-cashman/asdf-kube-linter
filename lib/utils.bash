@@ -34,10 +34,11 @@ fail() {
 
 # Succeeds if version $1 is the same as or newer than version $2.
 version_at_least() {
-  local -a have want
-  local i
-  IFS=. read -r -a have <<< "$1"
-  IFS=. read -r -a want <<< "$2"
+  # No here-strings: up to bash 5.0 they need a temporary file, which a read-only
+  # container doesn't allow.
+  local IFS=. i
+  # shellcheck disable=SC2206
+  local -a have=($1) want=($2)
   for i in 0 1 2; do
     if ((10#${have[i]} > 10#${want[i]})); then return 0; fi
     if ((10#${have[i]} < 10#${want[i]})); then return 1; fi
@@ -128,7 +129,7 @@ get_bundle_url() {
 fetch() {
   local url="$1" file="$2" status
   status=$(curl "${CURL_OPTS[@]}" --fail --location --output "$file" \
-    --write-out '%{http_code}' "$url") && [ "$status" = "200" ]
+    --write-out '%{http_code}' "$url") && [[ "$status" == 2?? ]]
 }
 
 # Prints something about a URL without downloading it: look_up <format> <url>.
@@ -166,8 +167,10 @@ list_versions() {
     "Linux arm64" | "Linux aarch64") oldest="0.6.8" ;;
   esac
 
-  # From /, because git fails in a directory with a broken .git.
-  tags=$(cd / && git ls-remote --tags --refs "$GH_REPO") ||
+  # From /, because git fails in a directory with a broken .git. The limits end a
+  # connection that hangs.
+  tags=$(cd / && GIT_HTTP_LOW_SPEED_LIMIT=1 GIT_HTTP_LOW_SPEED_TIME=30 \
+    git ls-remote --tags --refs "$GH_REPO") ||
     fail "could not list the tags of $GH_REPO"
   # What is newer than the latest release is a pre-release, or has no release yet.
   latest=$(latest_release)
@@ -297,23 +300,22 @@ download_release() {
 }
 
 install_version() {
-  local source="$ASDF_DOWNLOAD_PATH/$TOOL_NAME" bin_dir="$ASDF_INSTALL_PATH/bin" output
+  local source="${ASDF_DOWNLOAD_PATH:?}/$TOOL_NAME" bin_dir="${ASDF_INSTALL_PATH:?}/bin" output
+
+  # A failure must not leave the install directory behind: asdf 0.16.0 to 0.16.5
+  # would take it for an installed version. The download is of no use either.
+  trap 'rm -rf "${ASDF_INSTALL_PATH:?}" "${ASDF_DOWNLOAD_PATH:?}/$TOOL_NAME"' EXIT
 
   require_version_install
   [ -f "$source" ] || fail "$source does not exist: bin/download has to run first"
-  # If this fails, the download is of no use either.
-  trap 'rm -f "$ASDF_DOWNLOAD_PATH/$TOOL_NAME"' EXIT
-
   # Try it before anything is put into the install directory. It has to print a
   # version, because bash runs an empty file successfully too. That can be another
   # version than this one: 0.6.3 says that it is 0.6.2.
   output=$("$source" version 2>&1) || fail "the download does not work on this machine: $output"
   [[ "$output" =~ [0-9]+\.[0-9]+\.[0-9]+ ]] || fail "the download is not $TOOL_NAME: $output"
 
-  if ! mkdir -p "$bin_dir" || ! cp "$source" "$bin_dir/$TOOL_NAME"; then
-    rm -f "$bin_dir/$TOOL_NAME" || true
+  { mkdir -p "$bin_dir" && cp "$source" "$bin_dir/$TOOL_NAME"; } ||
     fail "could not copy $TOOL_NAME to $bin_dir"
-  fi
   trap - EXIT
   log "installed $TOOL_NAME $ASDF_INSTALL_VERSION"
 }

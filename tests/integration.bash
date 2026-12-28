@@ -43,9 +43,21 @@ asdf list all kube-linter
 latest=$(asdf latest kube-linter)
 [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "latest version: '$latest'"
 
+installs="$ASDF_DATA_DIR/installs/kube-linter"
+
+# Make bin/install fail. If the directory stayed, asdf 0.16.0 to 0.16.5 would take
+# the version for installed.
+printf '\n== %s, but the disk is full\n' "$latest"
+mkdir "$test_dir/bin"
+printf '#!/bin/sh\necho "cp: No space left on device" >&2\nexit 1\n' > "$test_dir/bin/cp"
+chmod +x "$test_dir/bin/cp"
+if PATH="$test_dir/bin:$PATH" asdf install kube-linter "$latest"; then
+  fail "installing $latest should have failed"
+fi
+[ ! -e "$installs/$latest" ] || fail "the failed installation left $installs/$latest behind"
+
 for argument in "$@"; do
   version="${argument#!}"
-  installs="$ASDF_DATA_DIR/installs/kube-linter"
   printf '\n== %s\n' "$argument"
 
   if [ "$version" != "$argument" ]; then

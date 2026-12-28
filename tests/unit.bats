@@ -80,6 +80,13 @@ assert_empty() {
   }
 }
 
+assert_gone() {
+  [ ! -e "$1" ] || {
+    echo "still there: $1"
+    return 1
+  }
+}
+
 # Downloads a version and checks that it came from this file:
 # assert_downloads <version> <OS> <architecture> <tag>/<file name>
 assert_downloads() {
@@ -374,7 +381,7 @@ assert_refuses() {
   assert_refuses main Linux x86_64 "can only install released versions, not ref:main"
   ASDF_INSTALL_VERSION=main run --separate-stderr plugin install
   assert_failure "can only install released versions, not ref:main"
-  assert_empty "$ASDF_INSTALL_PATH"
+  assert_gone "$ASDF_INSTALL_PATH"
 }
 
 # bin/download: checksums
@@ -445,6 +452,12 @@ assert_refuses() {
   done
 }
 
+@test "download accepts what a proxy has changed" {
+  # 203 Non-Authoritative Information
+  export FAKE_STATUS=203
+  assert_downloads 0.7.6 Linux x86_64 v0.7.6/kube-linter-linux.tar.gz
+}
+
 @test "download leaves nothing behind if the file doesn't exist" {
   ASDF_INSTALL_VERSION=0.99.0 run --separate-stderr plugin download
   assert_failure "could not download kube-linter 0.99.0"
@@ -502,11 +515,12 @@ assert_refuses() {
 # Puts a script into the download directory and checks that it isn't installed:
 # assert_not_installed <script> <message>
 assert_not_installed() {
+  mkdir -p "$ASDF_INSTALL_PATH"
   printf '%s' "$1" > "$ASDF_DOWNLOAD_PATH/kube-linter"
   chmod +x "$ASDF_DOWNLOAD_PATH/kube-linter"
   ASDF_INSTALL_VERSION=0.8.3 run --separate-stderr plugin install
   assert_failure "$2"
-  assert_empty "$ASDF_INSTALL_PATH"
+  assert_gone "$ASDF_INSTALL_PATH"
   assert_empty "$ASDF_DOWNLOAD_PATH"
 }
 
@@ -528,6 +542,7 @@ assert_not_installed() {
   touch "$ASDF_INSTALL_PATH/bin"
   ASDF_INSTALL_VERSION=0.8.3 run --separate-stderr plugin install
   assert_failure "could not copy kube-linter to"
+  assert_gone "$ASDF_INSTALL_PATH"
   assert_empty "$ASDF_DOWNLOAD_PATH"
 }
 
@@ -536,14 +551,26 @@ assert_not_installed() {
   chmod +x "$ASDF_DOWNLOAD_PATH/kube-linter"
   FAKE_CP_FAILS=1 ASDF_INSTALL_VERSION=0.8.3 run --separate-stderr plugin install
   assert_failure "could not copy kube-linter to"
-  [ -z "$(find "$ASDF_INSTALL_PATH" -type f)" ]
+  assert_gone "$ASDF_INSTALL_PATH"
   assert_empty "$ASDF_DOWNLOAD_PATH"
 }
 
 @test "install fails if there is no download" {
   ASDF_INSTALL_VERSION=0.8.3 run --separate-stderr plugin install
   assert_failure "bin/download has to run first"
-  assert_empty "$ASDF_INSTALL_PATH"
+  assert_gone "$ASDF_INSTALL_PATH"
+}
+
+@test "install does nothing if a path is empty" {
+  printf 'echo 0.8.3' > "$ASDF_DOWNLOAD_PATH/kube-linter"
+  export ASDF_INSTALL_VERSION=0.8.3
+  for name in ASDF_INSTALL_PATH ASDF_DOWNLOAD_PATH; do
+    run --separate-stderr env "$name=" /bin/bash -c '"$1" 2>&1' bash "$BATS_TEST_DIRNAME/../bin/install"
+    [ "$status" -ne 0 ]
+    assert_contains "$output" "$name: parameter null or not set"
+    [ -d "$ASDF_INSTALL_PATH" ]
+    [ -e "$ASDF_DOWNLOAD_PATH/kube-linter" ]
+  done
 }
 
 # bin/help.*
