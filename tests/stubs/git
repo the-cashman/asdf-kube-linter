@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+if [ -n "${FAKE_GIT_FAILS:-}" ]; then
+  echo "fatal: unable to access the repository" >&2
+  exit 128
+fi
+# What the current directory has in .git can make git fail, so / is safest.
+if [ "$PWD" != "/" ]; then
+  echo "fatal: not a git repository" >&2
+  exit 128
+fi
+if [ "$GIT_HTTP_LOW_SPEED_LIMIT $GIT_HTTP_LOW_SPEED_TIME" != "1 30" ]; then
+  echo "git needs a time limit" >&2
+  exit 128
+fi
+cat "$BATS_TEST_TMPDIR/tags"

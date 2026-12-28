@@ -1,27 +1,23 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Something doesn't work
 title: ""
 labels: bug
 assignees: ""
 ---
 
-**Describe the bug**
+**What happened, and what did you expect?**
 
-<!-- A clear and concise description of what the bug is. -->
+**The command and its complete output**
 
-**Steps to reproduce**
+```console
 
-<!-- Steps to reproduce the behavior: -->
+```
 
-**Expected behavior**
+**Your system**
 
-<!-- A clear and concise description of what you expected to happen. -->
+- Output of `uname -sm`:
+- Output of `asdf --version` (or mise):
+- kube-linter version:
 
-**Screenshots**
-
-<!-- If applicable, add screenshots to help explain your problem. -->
-
-**Additional context**
-
-<!-- Add any other context about the problem here. -->
+<!-- Problems with kube-linter itself belong in https://github.com/stackrox/kube-linter/issues -->
