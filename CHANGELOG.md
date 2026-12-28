@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/the-cashman/asdf-kube-linter/compare/v1.1.0...v1.2.0) (2026-12-28)
+
+
+### Features
+
+* modernise the plugin, verify downloads and test on macOS and Linux ([#9](https://github.com/the-cashman/asdf-kube-linter/issues/9)) ([0d703cc](https://github.com/the-cashman/asdf-kube-linter/commit/0d703cc459d200e58d5f16497ade3e3e78db957a)), refs [#1](https://github.com/the-cashman/asdf-kube-linter/issues/1)
+
 ## [1.1.0](https://github.com/the-cashman/asdf-kube-linter/compare/v1.0.0...v1.1.0) (2025-04-26)
 
 
