@@ -1,13 +1,11 @@
-name: Test
+name: Build
 
 on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    # Daily, to notice soon if a new kube-linter release breaks something.
-    - cron: "23 5 * * *"
-  workflow_dispatch:
+  # For schedule.yml.
+  workflow_call:
 
 permissions:
   contents: read

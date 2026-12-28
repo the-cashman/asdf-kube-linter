@@ -1,4 +1,4 @@
-# asdf-kube-linter [![Test](https://github.com/the-cashman/asdf-kube-linter/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/the-cashman/asdf-kube-linter/actions/workflows/test.yml) [![Lint](https://github.com/the-cashman/asdf-kube-linter/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/the-cashman/asdf-kube-linter/actions/workflows/lint.yml)
+# asdf-kube-linter [![Build](https://github.com/the-cashman/asdf-kube-linter/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/the-cashman/asdf-kube-linter/actions/workflows/build.yml) [![Lint](https://github.com/the-cashman/asdf-kube-linter/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/the-cashman/asdf-kube-linter/actions/workflows/lint.yml)
 
 [KubeLinter](https://docs.kubelinter.io) plugin for the
 [asdf version manager](https://asdf-vm.com). It installs the executables that

@@ -29,7 +29,7 @@ tests once a day.
   out associative arrays, `mapfile`, `sort -V`, `sed -i` and `grep -P`, for example.
 - If upstream renames its files or tags, the daily test fails. Add the change to the
   list at the top of `lib/utils.bash` and to `get_download_url`, and test the
-  versions on both sides of it in `test/unit.bats` and `.github/workflows/test.yml`.
+  versions on both sides of it in `test/unit.bats` and `.github/workflows/build.yml`.
 - If upstream tags a version without releasing it, and releases a newer one, add the
   tag to `has_downloads`.
 
